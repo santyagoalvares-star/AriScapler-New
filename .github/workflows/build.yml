@@ -41,7 +41,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Test M1, FT lifecycle recovery, durable import, shadow gate and Forex failover
+      - name: Test ensembles, causal validation, FT recovery, persistence and Forex failover
         shell: bash
         run: |
           set -euo pipefail
