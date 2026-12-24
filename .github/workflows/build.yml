@@ -41,7 +41,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Test calibration, out-of-sample validation, scanner, UTC and stale-data safeguards
+      - name: Test M1 and Fixed Time tick validation, shadow gate and Forex failover
         shell: bash
         run: |
           set -euo pipefail
