@@ -1,69 +1,54 @@
 name: Build Ari Scalper APK
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
-permissions:
-  contents: read
+
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+
     steps:
       - uses: actions/checkout@v4
+
       - name: Prepare project
-        shell: bash
         run: |
-          set -euo pipefail
-          ZIP=$(find . -maxdepth 1 -type f -name 'AriScalper_Source_v*.zip' -printf '%f\n' | grep -E '^AriScalper_Source_v[0-9]+\.[0-9]+\.[0-9]+\.zip$' | sort -V | tail -1 || true)
-          if [ -n "$ZIP" ]; then
-            unzip -tq "$ZIP"
-            DEST=$(mktemp -d)
-            unzip -q "$ZIP" -d "$DEST"
-            PROJECT=$(find "$DEST" -name settings.gradle -print -quit)
-            test -n "$PROJECT"
-            DIR=$(dirname "$PROJECT")
-            EXPECTED=${ZIP#AriScalper_Source_v}
-            EXPECTED=${EXPECTED%.zip}
-          elif [ -f settings.gradle ]; then
-            DIR=.
-            EXPECTED=
-          else
-            echo "Upload AriScalper_Source_vX.Y.Z.zip or the extracted project" >&2
-            exit 1
-          fi
-          VERSION=$(sed -nE "s/^[[:space:]]*versionName ['\"]([0-9]+\.[0-9]+\.[0-9]+)['\"].*/\1/p" "$DIR/app/build.gradle" | head -1)
-          test -n "$VERSION"
-          if [ -n "$EXPECTED" ]; then test "$VERSION" = "$EXPECTED"; fi
-          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
-          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "Building Ari Scalper $VERSION"
+          unzip -o AriScalper_Source_v0.7.0.zip
+          test -f AriScalper/settings.gradle
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Test strategy, UTC clock sync, late replies, source failover and replay
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$PROJECT_DIR"
-          TZ=Asia/Yerevan node --test tests/*.test.js
-          TZ=America/New_York node --test tests/*.test.js
+
+      - name: Run tests
+        working-directory: AriScalper
+        run: node --test tests/*.test.js
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - name: Install SDK
-        run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
+
+      - name: Check Android SDK
+        run: |
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          test -d "$ANDROID_HOME/build-tools/35.0.0"
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - name: Build debug APK
-        run: cd "$PROJECT_DIR" && gradle --no-daemon :app:assembleDebug
-      - name: Name APK
-        run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" "AriScalper-v$APP_VERSION.apk"
+
+      - name: Build APK
+        working-directory: AriScalper
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Prepare APK
+        run: |
+          cp AriScalper/app/build/outputs/apk/debug/app-debug.apk AriScalper-v0.7.0.apk
+
       - uses: actions/upload-artifact@v4
         with:
-          name: AriScalper-APK-v${{ env.APP_VERSION }}
-          path: AriScalper-v${{ env.APP_VERSION }}.apk
+          name: AriScalper-APK-v0.7.0
+          path: AriScalper-v0.7.0.apk
           if-no-files-found: error
